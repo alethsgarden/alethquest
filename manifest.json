@@ -7,5 +7,13 @@
   "display": "standalone",
   "background_color": "#14291f",
   "theme_color": "#18372b",
-  "lang": "es"
+  "lang": "es",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
