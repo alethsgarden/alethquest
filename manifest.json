@@ -1,0 +1,11 @@
+{
+  "name": "AlethQuest",
+  "short_name": "AlethQuest",
+  "description": "El jardín de tus logros",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14291f",
+  "theme_color": "#18372b",
+  "lang": "es"
+}
