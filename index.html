@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#18372b">
+<link rel="manifest" href="manifest.json">
+<title>AlethQuest</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#14291f;color:#f5ebd6;font:16px system-ui}
+main{max-width:680px;margin:auto;padding:18px 16px 100px}
+h1,h2,h3{font-family:Georgia,serif;color:#e5c78b}
+h1{font-size:38px;margin:8px 0}
+header{text-align:center;border:1px solid #a68a51;border-radius:48% 48% 16px 16px;padding:24px 12px;background:radial-gradient(ellipse at top,#365641,#1c3529)}
+small{color:#c6cbb8}
+section,.tile{background:#203b2e;border:1px solid #52634a;border-radius:14px;padding:14px;margin:12px 0}
+.row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.row>div:first-child{flex:1}
+button,input,select{font:inherit;border-radius:8px;padding:10px;border:1px solid #9c895e}
+button{background:#ddc18a;color:#17291f;cursor:pointer;font-weight:600}
+button.secondary{background:#294637;color:#f5ebd6}
+input,select{background:#14291f;color:#fff;max-width:100%;width:100%;margin:5px 0}
+button:disabled{opacity:.4}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:#14291f;border-top:1px solid #9c895e;padding:8px;gap:5px}
+nav button{font-size:12px;padding:12px 7px;background:#294637;color:#e5c78b}
+progress{width:100%;accent-color:#d7b978}
+.big{font-size:26px;color:#e5c78b}
+.wide{width:100%}
+label{display:block;margin-top:8px}
+</style>
+<main>
+<header>
+<div style="font-size:38px">❧ ◈ ❧</div>
+<h1>AlethQuest</h1>
+<small>El jardín de tus logros</small>
+</header>
+<div id="profile"></div>
+<div id="view"></div>
+</main>
+<nav id="nav"></nav>
+<script>
+const initial=[
+['Fotografiar una planta para venta',10],
+['Redactar un anuncio',15],
+['Publicar un anuncio preparado',15],
+['Actualizar un anuncio',5],
+['Inventariar una planta',5],
+['Trasplantar una planta',10],
+['Realizar una propagación',10],
+['Revisar una bandeja',15],
+['Preparar un pedido',20],
+['Bocetar una ilustración',25],
+['Terminar una ilustración',60],
+['Crear una ficha botánica',40],
+['Diseñar un producto digital',50],
+['Publicar un producto en Etsy',40],
+['Crear contenido para redes',25],
+['Registrar ingresos y gastos',15]
+];
+const special=[
+['Terminar inventario de una vitrina',100],
+['Preparar campaña de ventas',100],
+['Terminar colección de ilustraciones',200],
+['Preparar edición del Mail Club',250],
+['Lanzar un producto',150],
+['Cierre económico mensual',100],
+['Montar Shopify',500]
+];
+const fresh=()=>({
+missions:[
+...initial.map((m,i)=>({id:'m'+i,n:m[0],p:m[1],once:false})),
+...special.map((m,i)=>({id:'s'+i,n:m[0],p:m[1],once:true}))
+],
+log:[],
+rewards:[
+{id:'r1',n:'Cofre creativo',p:100,c:0},
+{id:'r2',n:'Capricho de 5 €',p:250,c:500},
+{id:'r3',n:'Capricho de 10 €',p:500,c:1000},
+{id:'r4',n:'Tesoro de 20 €',p:1000,c:2000}
+]});
+let s;
+try{s=JSON.parse(localStorage.getItem('alethquest-v1'))||fresh()}catch(e){s=fresh()}
+let tab=0,counts={};
+const $=id=>document.getElementById(id);
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>crypto.randomUUID();
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+let date=today();
+const levels=[
+[0,'Semilla'],
+[100,'Brote'],
+[250,'Aprendiz botánica'],
+[500,'Artesana'],
+[1000,'Maestra del Atelier'],
+[2000,'Guardiana del jardín'],
+[5000,'Emperatriz botánica']
+];
+const achievements=[
+['Paparazzi botánica','m0',50,100],
+['Mercader legendaria','m2',100,250],
+['Ejército de bebés','m6',100,200],
+['Discípula de Mucha','m10',10,200],
+['Lluvia de paquetes','m8',50,200],
+['52 ilustraciones','m10',52,1000]
+];
+const qty=id=>s.log.filter(l=>l.kind==='task'&&l.mid===id).reduce((a,l)=>a+l.q,0);
+function totals(){
+let bonus=achievements.reduce((a,b)=>a+(qty(b[1])>=b[2]?b[3]:0),0);
+let xp=s.log.reduce((a,l)=>a+(l.xp||0),bonus);
+let g=xp-s.log.reduce((a,l)=>a+(l.g||0),0);
+let cash=s.log.reduce((a,l)=>a+(l.cash||0),0);
+return {xp,g,cash}
+}
+function save(){
+try{localStorage.setItem('alethquest-v1',JSON.stringify(s));render()}
+catch(e){alert('No se pudo guardar. Exporta una copia de seguridad.')}
+}
+function money(c){
+return (c/100).toLocaleString('es-ES',{style:'currency',currency:'EUR'})
+}
+function render(){
+let {xp,g,cash}=totals();
+let i=levels.findLastIndex(l=>xp>=l[0]),next=levels[i+1];
+$('profile').innerHTML=`<section>
+<small>Nivel ${i+1} · ${levels[i][1]}</small>
+<div class="big">${xp} XP</div>
+<progress max="${next?next[0]-levels[i][0]:1}" value="${next?xp-levels[i][0]:1}"></progress>
+<small>${next?next[0]-xp+' XP para '+next[1]:'Nivel máximo'}</small>
+<div class="row"><div>💎 ${g} gemas</div><div>✦ ${money(cash)}</div></div>
+</section>`;
+$('nav').innerHTML=['Misiones','Logros','Tienda','Historial','Ajustes'].map((n,i)=>`<button onclick="go(${i})" ${tab===i?'style="background:#ddc18a;color:#17291f"':''}>${n}</button>`).join('');
+let v=$('view');
+if(tab===0){
+v.innerHTML=`<h2>Misiones</h2>
+<label>Fecha <input type="date" value="${date}" max="${today()}" onchange="date=this.value"></label>`
++[false,true].map(once=>`<h3>${once?'Misiones especiales':'Misiones recurrentes'}</h3>`
++s.missions.filter(m=>m.once===once).map(m=>{
+let done=m.once&&qty(m.id)>0;
+return `<div class="tile row">
+<div>${esc(m.n)}<br><small>+${m.p} XP · ${m.p} gemas${done?' · Completada':''}</small></div>
+<button class="secondary" onclick="change('${m.id}',-1)" ${done?'disabled':''}>−</button>
+<span>${counts[m.id]||0}</span>
+<button onclick="change('${m.id}',1)" ${done?'disabled':''}>+</button>
+</div>`}).join('')).join('')
++`<button class="wide" onclick="claim()">Registrar ${s.missions.reduce((a,m)=>a+(counts[m.id]||0)*m.p,0)} XP</button>`
+}
+if(tab===1){
+v.innerHTML='<h2>Logros</h2>'+achievements.map(a=>`<section>
+<h3>${qty(a[1])>=a[2]?'🏆':'◇'} ${a[0]}</h3>
+<progress max="${a[2]}" value="${qty(a[1])}"></progress>
+<small>${qty(a[1])}/${a[2]} · +${a[3]} XP y gemas</small>
+</section>`).join('')
+}
+if(tab===2){
+v.innerHTML='<h2>Tienda</h2><section><small>Bote real: solo dinero que hayas reservado de verdad.</small><input id="fund" type="number" min="0.01" step="0.01" placeholder="Euros reservados"><button onclick="fund()">Añadir al bote</button></section>'
++s.rewards.map(r=>`<section class="row">
+<div>${esc(r.n)}<br><small>${r.p} gemas · ${money(r.c)}</small></div>
+<button onclick="redeem('${r.id}')" ${g<r.p||cash<r.c?'disabled':''}>Canjear</button>
+</section>`).join('')
+}
+if(tab===3){
+let sum=from=>s.log.filter(l=>l.date>=from&&l.kind==='task').reduce((a,l)=>a+l.xp,0);
+let week=new Date();
+week.setDate(week.getDate()-((week.getDay()+6)%7));
+let w=new Date(week.getTime()-week.getTimezoneOffset()*60000).toISOString().slice(0,10);
+v.innerHTML=`<h2>Historial</h2>
+<section>Hoy: ${sum(today())} XP<br>
+Semana: ${sum(w)} XP<br>
+Mes: ${sum(today().slice(0,7)+'-01')} XP
+<small> (sin bonus de logros)</small></section>`
++s.log.slice().reverse().map(l=>`<section class="row">
+<div>${esc(l.n)} ${l.q?'× '+l.q:''}<br>
+<small>${l.date} · ${l.xp||0} XP ${l.g?' · −'+l.g+' gemas':''} ${l.cash?' · '+money(l.cash):''}</small></div>
+<button class="secondary" onclick="remove('${l.id}')">Deshacer</button>
+</section>`).join('')
+}
+if(tab===4){
+v.innerHTML=`<h2>Ajustes</h2>
+<section><h3>Misiones</h3>
+<select id="mid" onchange="editMission()"><option value="">Nueva misión</option>
+${s.missions.map(m=>`<option value="${m.id}">${esc(m.n)}</option>`).join('')}</select>
+<input id="mn" placeholder="Nombre">
+<input id="mp" type="number" min="1" placeholder="XP por unidad">
+<label><input style="width:auto" id="mo" type="checkbox"> Especial (una vez)</label>
+<button onclick="putMission()">Guardar misión</button></section>
+<section><h3>Recompensas</h3>
+<select id="rid" onchange="editReward()"><option value="">Nueva recompensa</option>
+${s.rewards.map(r=>`<option value="${r.id}">${esc(r.n)}</option>`).join('')}</select>
+<input id="rn" placeholder="Nombre">
+<input id="rp" type="number" min="1" placeholder="Gemas">
+<input id="rc" type="number" min="0" step="0.01" placeholder="Coste en euros">
+<button onclick="putReward()">Guardar recompensa</button></section>
+<section><h3>Copias de seguridad</h3>
+<button onclick="backup()">Exportar datos</button>
+<label>Importar copia (reemplaza datos actuales)
+<input type="file" accept=".json,application/json" onchange="restore(this)"></label>
+</section>`
+}}
+function go(i){tab=i;render()}
+function change(id,d){
+let m=s.missions.find(m=>m.id===id);
+counts[id]=Math.max(0,Math.min(m.once?1:9999,(counts[id]||0)+d));
+render()
+}
+function claim(){
+if(!date||date>today())return alert('Fecha inválida');
+let entries=s.missions.filter(m=>counts[m.id]>0&&(!m.once||!qty(m.id)));
+if(!entries.length)return;
+entries.forEach(m=>s.log.push({id:uid(),kind:'task',mid:m.id,n:m.n,q:counts[m.id],xp:m.p*counts[m.id],date}));
+counts={};save()
+}
+function fund(){
+let c=Math.round(Number($('fund').value)*100);
+if(!Number.isSafeInteger(c)||c<=0)return;
+s.log.push({id:uid(),kind:'fund',n:'Aportación al bote',cash:c,date:today()});save()
+}
+function redeem(id){
+let r=s.rewards.find(r=>r.id===id),t=totals();
+if(t.g<r.p||t.cash<r.c||!confirm('¿Canjear '+r.n+'?'))return;
+s.log.push({id:uid(),kind:'reward',n:r.n,g:r.p,cash:-r.c,date:today()});save()
+}
+function remove(id){
+if(!confirm('¿Deshacer este registro? Se recalcularán los logros.'))return;
+let old=s.log;
+s.log=old.filter(l=>l.id!==id);
+let t=totals();
+if(t.g<0||t.cash<0){s.log=old;return alert('Deshaz primero los canjes asociados.')}
+save()
+}
+function editMission(){
+let m=s.missions.find(m=>m.id===$('mid').value);
+$('mn').value=m?.n||'';
+$('mp').value=m?.p||'';
+$('mo').checked=!!m?.once
+}
+function putMission(){
+let n=$('mn').value.trim(),p=Number($('mp').value),id=$('mid').value||uid();
+if(!n||!Number.isSafeInteger(p)||p<1)return alert('Completa nombre y XP válidos');
+let m={id,n,p,once:$('mo').checked};
+s.missions=s.missions.filter(x=>x.id!==id).concat(m);save()
+}
+function editReward(){
+let r=s.rewards.find(r=>r.id===$('rid').value);
+$('rn').value=r?.n||'';
+$('rp').value=r?.p||'';
+$('rc').value=r?r.c/100:0
+}
+function putReward(){
+let n=$('rn').value.trim(),p=Number($('rp').value),c=Math.round(Number($('rc').value)*100),id=$('rid').value||uid();
+if(!n||!Number.isSafeInteger(p)||p<1||!Number.isSafeInteger(c)||c<0)return alert('Datos inválidos');
+s.rewards=s.rewards.filter(r=>r.id!==id).concat({id,n,p,c});save()
+}
+function backup(){
+let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));
+a.download='alethquest-'+today()+'.json';
+a.click();
+setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+async function restore(input){
+try{
+let x=JSON.parse(await input.files[0].text());
+let validId=v=>typeof v==='string'&&/^[a-zA-Z0-9-]+$/.test(v);
+if(!Array.isArray(x.missions)||!Array.isArray(x.rewards)||!Array.isArray(x.log)||!x.missions.every(m=>validId(m.id)&&typeof m.n==='string'&&Number.isSafeInteger(m.p)&&m.p>0)||!x.rewards.every(r=>validId(r.id)&&typeof r.n==='string'&&Number.isSafeInteger(r.p)&&r.p>0&&Number.isSafeInteger(r.c)&&r.c>=0)||!x.log.every(l=>validId(l.id)&&typeof l.n==='string'&&typeof l.date==='string'&&['xp','g','cash','q'].every(k=>l[k]===undefined||Number.isSafeInteger(l[k]))))throw Error();
+if(confirm('¿Reemplazar todos los datos actuales?')){s=x;counts={};save()}
+}catch(e){alert('Copia no válida')}
+}
+render();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</html>
